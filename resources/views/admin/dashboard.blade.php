@@ -13,6 +13,16 @@
     <a href="#stock-intel" class="dash-nav-item" onclick="switchModule(this,'stock-intel')">📦 Estoque</a>
     <a href="#price-intel" class="dash-nav-item" onclick="switchModule(this,'price-intel')">💰 Preços</a>
     <a href="#ecommerce-kpis" class="dash-nav-item" onclick="switchModule(this,'ecommerce-kpis')">📊 E-commerce</a>
+    <div class="dash-controls">
+        <select id="range-selector" class="dash-select" onchange="handleRangeChange(this.value)" title="Período global do dashboard">
+            <option value="24h" {{ $selectedRange === '24h' ? 'selected' : '' }}>24h</option>
+            <option value="7d" {{ $selectedRange === '7d' ? 'selected' : '' }}>7 dias</option>
+            <option value="30d" {{ $selectedRange === '30d' ? 'selected' : '' }}>30 dias</option>
+        </select>
+        <button id="critical-only-toggle" class="dash-toggle-btn" type="button" onclick="toggleCriticalOnly(this)" title="Mostrar apenas alertas críticos">
+            Somente críticos
+        </button>
+    </div>
     <span class="dash-nav-live" id="live-indicator" title="Atualizando a cada 30s">● LIVE</span>
 </div>
 
@@ -29,7 +39,7 @@
             </div>
             <div>
                 <div class="adm-kpi-value" data-live="scraping-success-rate">{{ $scrapingHealth['success_rate_24h'] }}%</div>
-                <div class="adm-kpi-label">Taxa Sucesso 24h</div>
+                <div class="adm-kpi-label">Taxa Sucesso ({{ strtoupper($selectedRange) }})</div>
             </div>
         </div>
         <div class="adm-kpi">
@@ -57,7 +67,7 @@
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
             </div>
             <div>
-                <div class="adm-kpi-value" data-live="proxy-count">{{ $proxyHealth['available'] }}<small style="font-size:14px">/{{ $proxyHealth['total'] }}</small></div>
+                <div class="adm-kpi-value" data-live="proxy-count" data-total="{{ $proxyHealth['total'] }}">{{ $proxyHealth['available'] }}<small style="font-size:14px">/{{ $proxyHealth['total'] }}</small></div>
                 <div class="adm-kpi-label">Proxies Ativos</div>
                 @if($proxyHealth['in_cooldown'] > 0)
                     <div class="adm-kpi-sub" style="color:var(--adm-orange)">{{ $proxyHealth['in_cooldown'] }} em cooldown</div>
@@ -104,7 +114,7 @@
         {{-- JIT Metrics + Sparkline --}}
         <div class="adm-card">
             <div class="adm-card-header">
-                <span>Métricas JIT (24h)</span>
+                <span>Métricas JIT ({{ strtoupper($selectedRange) }})</span>
                 <span class="adm-badge adm-badge-{{ $jitMetrics['success_rate'] >= 95 ? 'green' : ($jitMetrics['success_rate'] >= 80 ? 'orange' : 'red') }}">
                     {{ $jitMetrics['success_rate'] }}% sucesso
                 </span>
@@ -206,6 +216,7 @@
             <div class="adm-card-header">
                 <span>Estoque de Segurança (Buffer)</span>
                 <div class="d-flex gap-8">
+                    <button class="adm-btn adm-btn-light" type="button" style="padding:4px 10px;font-size:11px" onclick="exportSafetyStockCsv()">Exportar CSV</button>
                     <button class="ss-pill active" onclick="filterABC(this,'all')">Todos</button>
                     <button class="ss-pill" onclick="filterABC(this,'A')">A</button>
                     <button class="ss-pill" onclick="filterABC(this,'B')">B</button>
@@ -303,7 +314,7 @@
         {{-- Price Changes --}}
         <div class="adm-card">
             <div class="adm-card-header">
-                <span>Últimas Mudanças de Preço (7d)</span>
+                <span>Últimas Mudanças de Preço ({{ strtoupper($selectedRange) }})</span>
                 <span class="adm-badge adm-badge-blue">{{ count($priceChanges) }} alterações</span>
             </div>
             <div class="adm-card-body" style="padding:0">
@@ -334,7 +345,7 @@
         {{-- Price History Chart --}}
         <div class="adm-card">
             <div class="adm-card-header">
-                <span>Flutuação de Preços (30d)</span>
+                <span>Flutuação de Preços ({{ strtoupper($selectedRange) }})</span>
                 @if(!empty($priceHistory))
                 <select id="price-chart-select" onchange="updatePriceChart(this.value)" style="font-size:12px;padding:4px 8px;border:1px solid var(--adm-gray-200);border-radius:4px">
                     @foreach($priceHistory as $i => $ds)
@@ -455,7 +466,7 @@
 
         {{-- Daily Sales --}}
         <div class="adm-card">
-            <div class="adm-card-header">Vendas Diárias (30d)</div>
+            <div class="adm-card-header">Vendas Diárias ({{ strtoupper($selectedRange) }})</div>
             <div class="adm-card-body">
                 @if(empty($demandTrends))
                     <div style="padding:32px;text-align:center" class="text-muted text-sm">Sem dados de vendas</div>
@@ -532,6 +543,10 @@
 .dash-nav-item:hover { background:var(--adm-gray-50); color:var(--adm-gray-800); }
 .dash-nav-item.active { background:var(--adm-primary); color:#fff; }
 .dash-nav-live { margin-left:auto; font-size:11px; font-weight:600; color:var(--adm-green); letter-spacing:.5px; animation:pulse-live 2s ease-in-out infinite; }
+.dash-controls { display:flex; align-items:center; gap:8px; margin-left:auto; }
+.dash-select { padding:6px 8px; border:1px solid var(--adm-gray-200); border-radius:6px; background:#fff; font-size:12px; }
+.dash-toggle-btn { padding:6px 10px; border:1px solid var(--adm-gray-200); border-radius:6px; background:#fff; font-size:12px; font-weight:600; color:var(--adm-gray-700); cursor:pointer; }
+.dash-toggle-btn.is-active { background:rgba(229,57,53,.1); color:var(--adm-red); border-color:rgba(229,57,53,.25); }
 @keyframes pulse-live { 0%,100%{opacity:1} 50%{opacity:.4} }
 
 /* KPI overrides */
@@ -576,6 +591,8 @@
     .dash-two-col { grid-template-columns:1fr !important; }
     .adm-kpi-grid { grid-template-columns:repeat(2,1fr) !important; }
     .dash-nav { flex-wrap:wrap; }
+    .dash-controls { width:100%; order:1; margin-left:0; }
+    .dash-nav-live { margin-left:0; }
 }
 </style>
 
@@ -588,6 +605,12 @@ document.addEventListener('DOMContentLoaded', function() {
     initCharts();
     initPolling();
 });
+
+function handleRangeChange(value) {
+    const url = new URL(window.location.href);
+    url.searchParams.set('range', value);
+    window.location.href = url.toString();
+}
 
 // ─── Module Switching ───────────────────────────────────
 function switchModule(el, id) {
@@ -604,6 +627,7 @@ const chartColors = {
 };
 
 let charts = {};
+const priceHistoryDatasets = @json($priceHistory);
 
 function initCharts() {
     // JIT Latency Sparkline
@@ -639,9 +663,8 @@ function initCharts() {
     }
 
     // Price History
-    const priceHistory = @json($priceHistory);
-    if (priceHistory.length > 0 && document.getElementById('chart-price-history')) {
-        const ds = priceHistory[0];
+    if (priceHistoryDatasets.length > 0 && document.getElementById('chart-price-history')) {
+        const ds = priceHistoryDatasets[0];
         charts.priceHistory = new Chart(document.getElementById('chart-price-history'), {
             type: 'line',
             data: {
@@ -700,7 +723,7 @@ function initCharts() {
 }
 
 function updatePriceChart(index) {
-    const ds = priceHistory[index];
+    const ds = priceHistoryDatasets[index];
     if (!ds || !charts.priceHistory) return;
     charts.priceHistory.data.labels = ds.prices.map(p => p.date);
     charts.priceHistory.data.datasets[0].data = ds.prices.map(p => p.pix);
@@ -750,7 +773,18 @@ function fetchLiveData() {
             // Proxy
             if (data.proxy) {
                 const proxyEl = document.querySelector('[data-live="proxy-count"]');
-                if (proxyEl) proxyEl.innerHTML = data.proxy.available;
+                if (proxyEl) {
+                    const total = Number(proxyEl.dataset.total || 0);
+                    proxyEl.innerHTML = `${data.proxy.available}<small style="font-size:14px">/${total}</small>`;
+                }
+            }
+
+            if (data.timestamp) {
+                const cbTs = document.querySelector('[data-live="cb-timestamp"]');
+                if (cbTs) {
+                    const time = new Date(data.timestamp);
+                    cbTs.textContent = 'atualizado às ' + time.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+                }
             }
 
             // Pulse indicator
@@ -798,6 +832,40 @@ function filterABC(btn, category) {
     rows.forEach(r => {
         r.style.display = (category === 'all' || r.dataset.abc === category) ? '' : 'none';
     });
+}
+
+function toggleCriticalOnly(btn) {
+    const isActive = btn.classList.toggle('is-active');
+    document.querySelectorAll('#alerts-panel .alert-row').forEach(row => {
+        const isCritical = row.querySelector('.cb-light')?.classList.contains('cb-light--open');
+        row.style.display = (!isActive || isCritical) ? '' : 'none';
+    });
+}
+
+function exportSafetyStockCsv() {
+    const table = document.getElementById('safety-stock-table');
+    if (!table) return;
+
+    const headers = Array.from(table.querySelectorAll('thead th'))
+        .map(th => `"${th.textContent.replace('↕', '').trim()}"`);
+    const rows = Array.from(table.querySelectorAll('tbody tr'))
+        .filter(row => row.style.display !== 'none')
+        .map(row => Array.from(row.cells)
+            .map(cell => `"${cell.textContent.replace(/\s+/g, ' ').trim().replace(/"/g, '""')}"`)
+            .join(','));
+
+    const csvContent = [headers.join(','), ...rows].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const selectedRange = document.getElementById('range-selector')?.value || 'range';
+    a.href = url;
+    a.download = `estoque-seguranca-${selectedRange}.csv`;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
 }
 
 // ─── Alert Resolve ──────────────────────────────────────
