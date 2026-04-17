@@ -1,0 +1,260 @@
+@extends('layouts.admin')
+
+@section('title', 'Dashboard — Admin Multiloja')
+@section('page-title', 'Dashboard')
+
+@section('content')
+    {{-- KPI CARDS --}}
+    <div class="adm-kpi-grid">
+        <div class="adm-kpi">
+            <div class="adm-kpi-icon" style="background:rgba(52,131,250,.1);color:var(--adm-primary)">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M18 17H6v-2h12v2zm0-4H6v-2h12v2zm0-4H6V7h12v2zM3 22l1.5-1.5L6 22l1.5-1.5L9 22l1.5-1.5L12 22l1.5-1.5L15 22l1.5-1.5L18 22l1.5-1.5L21 22V2l-1.5 1.5L18 2l-1.5 1.5L15 2l-1.5 1.5L12 2l-1.5 1.5L9 2 7.5 3.5 6 2 4.5 3.5 3 2v20z"/></svg>
+            </div>
+            <div>
+                <div class="adm-kpi-value">{{ $overview['total_orders'] }}</div>
+                <div class="adm-kpi-label">Pedidos</div>
+            </div>
+        </div>
+        <div class="adm-kpi">
+            <div class="adm-kpi-icon" style="background:rgba(0,166,80,.1);color:var(--adm-green)">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M11.8 10.9c-2.27-.59-3-1.2-3-2.15 0-1.09 1.01-1.85 2.7-1.85 1.78 0 2.44.85 2.5 2.1h2.21c-.07-1.72-1.12-3.3-3.21-3.81V3h-3v2.16c-1.94.42-3.5 1.68-3.5 3.61 0 2.31 1.91 3.46 4.7 4.13 2.5.6 3 1.48 3 2.41 0 .69-.49 1.79-2.7 1.79-2.06 0-2.87-.92-2.98-2.1h-2.2c.12 2.19 1.76 3.42 3.68 3.83V21h3v-2.15c1.95-.37 3.5-1.5 3.5-3.55 0-2.84-2.43-3.81-4.7-4.4z"/></svg>
+            </div>
+            <div>
+                <div class="adm-kpi-value">R$ {{ number_format($overview['total_revenue'], 2, ',', '.') }}</div>
+                <div class="adm-kpi-label">Receita</div>
+            </div>
+        </div>
+        <div class="adm-kpi">
+            <div class="adm-kpi-icon" style="background:rgba(124,58,237,.1);color:#7c3aed">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4c-1 0-2 .9-2 2v3.01c0 .72.43 1.34 1 1.69V20c0 1.1 1.1 2 2 2h14c.9 0 2-.9 2-2V8.7c.57-.35 1-.97 1-1.69V4c0-1.1-1-2-2-2zm-5 12H9v-2h6v2zm5-7H4V4h16v3z"/></svg>
+            </div>
+            <div>
+                <div class="adm-kpi-value">{{ $overview['total_products'] }}</div>
+                <div class="adm-kpi-label">Produtos ativos</div>
+                <div class="adm-kpi-sub">{{ $overview['in_stock'] }} em estoque</div>
+            </div>
+        </div>
+        <div class="adm-kpi">
+            <div class="adm-kpi-icon" style="background:rgba(245,158,11,.1);color:#f59e0b">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+            </div>
+            <div>
+                <div class="adm-kpi-value">{{ $overview['paid_orders'] }}</div>
+                <div class="adm-kpi-label">Pagos</div>
+                <div class="adm-kpi-sub">R$ {{ number_format($overview['avg_ticket'], 2, ',', '.') }} ticket médio</div>
+            </div>
+        </div>
+    </div>
+
+    {{-- CRAWL PROGRESS --}}
+    @if(!empty($crawlProgress) && ($crawlProgress['pending'] ?? 0) > 0)
+    <div class="adm-card mb-16" style="border-left:4px solid var(--adm-primary)">
+        <div class="adm-card-body" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+            <div style="flex:1;min-width:200px">
+                <div style="font-weight:600;margin-bottom:4px">Importação de produtos em andamento</div>
+                <div class="text-sm text-muted">{{ $crawlProgress['done'] ?? 0 }} de {{ $crawlProgress['total'] ?? 0 }} jobs processados ({{ $crawlProgress['percent'] ?? 0 }}%)</div>
+            </div>
+            <div style="flex:2;min-width:200px">
+                <div style="height:8px;background:var(--adm-gray-100);border-radius:4px;overflow:hidden">
+                    <div style="height:100%;width:{{ $crawlProgress['percent'] ?? 0 }}%;background:var(--adm-primary);border-radius:4px;transition:width .3s"></div>
+                </div>
+            </div>
+            <div class="text-sm" style="white-space:nowrap">
+                @if(($crawlProgress['failed'] ?? 0) > 0)
+                    <span style="color:var(--adm-red)">{{ $crawlProgress['failed'] }} falhas</span> ·
+                @endif
+                {{ $crawlProgress['pending'] ?? 0 }} pendentes
+            </div>
+        </div>
+    </div>
+    @endif
+
+    {{-- STOCK ALERTS --}}
+    @if($stockAlerts->isNotEmpty())
+    <div class="adm-card mb-16" style="border-left:4px solid var(--adm-orange)">
+        <div class="adm-card-header">
+            <span>Alertas de estoque</span>
+            <a href="{{ route('admin.inventory.index') }}" class="text-sm">Ver todos →</a>
+        </div>
+        <div class="adm-card-body" style="padding:0">
+            @foreach($stockAlerts as $alert)
+                <div style="display:flex;align-items:center;gap:10px;padding:10px 20px;border-bottom:1px solid var(--adm-gray-100)">
+                    @if($alert->severity === 'critical')
+                        <span style="width:8px;height:8px;border-radius:50%;background:var(--adm-red);flex-shrink:0"></span>
+                    @else
+                        <span style="width:8px;height:8px;border-radius:50%;background:var(--adm-orange);flex-shrink:0"></span>
+                    @endif
+                    <span class="text-sm" style="flex:1">{{ $alert->message }}</span>
+                    <span class="text-xs text-muted">{{ $alert->created_at->diffForHumans() }}</span>
+                </div>
+            @endforeach
+        </div>
+    </div>
+    @endif
+
+    {{-- SUPPLIERS HEALTH --}}
+    @if($suppliers->isNotEmpty())
+    <div class="adm-card mb-16">
+        <div class="adm-card-header">Fornecedores</div>
+        <div class="adm-card-body" style="padding:0">
+            <table class="adm-table">
+                <thead>
+                    <tr>
+                        <th>Fornecedor</th>
+                        <th>Produtos</th>
+                        <th>Categorias</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($suppliers as $s)
+                        <tr>
+                            <td style="font-weight:500">{{ $s->name ?? $s->slug }}</td>
+                            <td>{{ $s->products_count }}</td>
+                            <td>{{ $s->categories_count }}</td>
+                            <td>
+                                @if($s->enabled)
+                                    <span class="adm-badge adm-badge-green">Ativo</span>
+                                @else
+                                    <span class="adm-badge adm-badge-gray">Inativo</span>
+                                @endif
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </div>
+    @endif
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px" class="dash-two-col">
+        {{-- RECENT ORDERS --}}
+        <div class="adm-card">
+            <div class="adm-card-header">
+                <span>Pedidos recentes</span>
+                <a href="{{ route('admin.orders.index') }}" class="text-sm">Ver todos →</a>
+            </div>
+            <div class="adm-card-body" style="padding:0">
+                @if($recentOrders->isEmpty())
+                    <div style="padding:32px;text-align:center" class="text-muted">Nenhum pedido ainda</div>
+                @else
+                    <table class="adm-table">
+                        <thead>
+                            <tr><th>Pedido</th><th>Cliente</th><th>Total</th><th>Status</th><th></th></tr>
+                        </thead>
+                        <tbody>
+                            @php
+                                $badgeMap = [
+                                    'new' => 'blue', 'awaiting_payment' => 'orange', 'paid' => 'green',
+                                    'sent_to_supplier' => 'blue', 'accepted_by_supplier' => 'blue',
+                                    'invoiced' => 'blue', 'shipped' => 'blue', 'delivered' => 'green',
+                                    'canceled' => 'red', 'operational_failure' => 'red',
+                                ];
+                                $labelMap = [
+                                    'new' => 'Novo', 'awaiting_payment' => 'Aguardando', 'paid' => 'Pago',
+                                    'sent_to_supplier' => 'Enviado', 'accepted_by_supplier' => 'Aceito',
+                                    'invoiced' => 'Faturado', 'shipped' => 'Despachado', 'delivered' => 'Entregue',
+                                    'canceled' => 'Cancelado', 'operational_failure' => 'Falha',
+                                ];
+                            @endphp
+                            @foreach($recentOrders as $order)
+                                <tr>
+                                    <td style="font-weight:500;font-family:monospace;font-size:12px">#{{ substr($order->uuid, 0, 8) }}</td>
+                                    <td>{{ Str::limit($order->customer_name, 20) }}</td>
+                                    <td style="white-space:nowrap">R$ {{ number_format((float) $order->total_amount, 2, ',', '.') }}</td>
+                                    <td><span class="adm-badge adm-badge-{{ $badgeMap[$order->status] ?? 'gray' }}">{{ $labelMap[$order->status] ?? $order->status }}</span></td>
+                                    <td><a href="{{ route('admin.orders.show', $order) }}" class="adm-btn adm-btn-light" style="padding:4px 10px;font-size:11px">Ver</a></td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                @endif
+            </div>
+        </div>
+
+        {{-- RECENT PAYMENTS --}}
+        <div class="adm-card">
+            <div class="adm-card-header">Pagamentos recentes</div>
+            <div class="adm-card-body" style="padding:0">
+                @if($recentPayments->isEmpty())
+                    <div style="padding:32px;text-align:center" class="text-muted">Nenhum pagamento registrado</div>
+                @else
+                    <table class="adm-table">
+                        <thead>
+                            <tr><th>Pedido</th><th>Provider</th><th>Valor</th><th>Status</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach($recentPayments as $pay)
+                                <tr>
+                                    <td style="font-family:monospace;font-size:12px">#{{ $pay->order ? substr($pay->order->uuid, 0, 8) : '—' }}</td>
+                                    <td>{{ ucfirst($pay->provider) }}</td>
+                                    <td style="white-space:nowrap">R$ {{ number_format((float) $pay->amount, 2, ',', '.') }}</td>
+                                    <td><span class="adm-badge {{ $pay->status === 'paid' ? 'adm-badge-green' : ($pay->status === 'pending' ? 'adm-badge-orange' : 'adm-badge-gray') }}">{{ ucfirst($pay->status) }}</span></td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                @endif
+            </div>
+        </div>
+    </div>
+
+    {{-- SHIPPING SUMMARY --}}
+    @if($shippingSummary['quotes_total'] > 0)
+    <div class="adm-card mt-16">
+        <div class="adm-card-header">Frete (últimas 24h)</div>
+        <div class="adm-card-body">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px">
+                <div class="stat-mini">
+                    <div class="stat-mini-value">{{ $shippingSummary['quotes_total'] }}</div>
+                    <div class="stat-mini-label">Cotações</div>
+                </div>
+                <div class="stat-mini">
+                    <div class="stat-mini-value" style="color:var(--adm-green)">{{ $shippingSummary['success_rate'] }}%</div>
+                    <div class="stat-mini-label">Taxa sucesso</div>
+                </div>
+                @foreach($shippingSummary['providers'] as $p)
+                    <div class="stat-mini">
+                        <div class="stat-mini-value">{{ $p['successes'] }}/{{ $p['total'] }}</div>
+                        <div class="stat-mini-label">{{ ucfirst($p['provider']) }}</div>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    </div>
+    @endif
+
+    {{-- RECENT FAILURES --}}
+    @if($recentFailures->isNotEmpty())
+    <div class="adm-card mt-16">
+        <div class="adm-card-header" style="color:var(--adm-red)">Falhas de integração</div>
+        <div class="adm-card-body" style="padding:0">
+            <table class="adm-table">
+                <thead>
+                    <tr><th>Quando</th><th>Tipo</th><th>Detalhe</th></tr>
+                </thead>
+                <tbody>
+                    @foreach($recentFailures as $fail)
+                        <tr>
+                            <td class="text-sm text-muted">{{ $fail->created_at->diffForHumans() }}</td>
+                            <td><span class="adm-badge adm-badge-red">{{ $fail->integration_type ?? $fail->type ?? 'Error' }}</span></td>
+                            <td class="text-sm">{{ Str::limit($fail->error_message ?? $fail->message ?? '—', 80) }}</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </div>
+    @endif
+
+    <style>
+        .adm-kpi{display:flex;align-items:center;gap:14px}
+        .adm-kpi-icon{width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+        .stat-mini{padding:14px;background:var(--adm-gray-50);border-radius:8px;text-align:center}
+        .stat-mini-value{font-size:22px;font-weight:700}
+        .stat-mini-label{font-size:11px;color:var(--adm-gray-600);text-transform:uppercase;letter-spacing:.5px;margin-top:2px}
+        @media(max-width:900px) {
+            .dash-two-col { grid-template-columns:1fr !important; }
+        }
+    </style>
+@endsection

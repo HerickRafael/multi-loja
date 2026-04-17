@@ -1,0 +1,79 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: multiloja-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: multiloja
+      POSTGRES_USER: multiloja
+      POSTGRES_PASSWORD: multiloja
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U multiloja -d multiloja"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  redis:
+    image: redis:7-alpine
+    container_name: multiloja-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec", "--save", "60 1"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: multiloja-app
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/app
+    environment:
+      APP_NAME: Multiloja
+      APP_ENV: local
+      APP_DEBUG: "true"
+      APP_URL: http://localhost:8000
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_DATABASE: multiloja
+      DB_USERNAME: multiloja
+      DB_PASSWORD: multiloja
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: "null"
+      QUEUE_CONNECTION: sync
+      CACHE_STORE: file
+      SESSION_DRIVER: file
+      LOG_CHANNEL: stderr
+      SHIPPING_PRIMARY_PROVIDER: litoral
+      LITORAL_ENABLED: "true"
+      LITORAL_BASE_URL: https://www.litoralmodaintima.com.br
+      LITORAL_CRAWL_DELAY_MS: "1500"
+      LITORAL_SHIPPING_ENABLED: "true"
+      LITORAL_SHIPPING_COMPARE_ONLY: "false"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  redis_data:

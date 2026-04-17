@@ -1,0 +1,32 @@
+# Environment
+.env
+.env.*
+!.env.example
+
+# Dependencies
+/vendor/
+/node_modules/
+
+# Laravel runtime
+/storage/*.key
+/storage/logs/
+/storage/framework/cache/
+/storage/framework/sessions/
+/storage/framework/testing/
+/storage/framework/views/
+/bootstrap/cache/*.php
+
+# Build artifacts
+/public/build/
+/public/hot
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
+
+# Test / debug
+.phpunit.result.cache
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
