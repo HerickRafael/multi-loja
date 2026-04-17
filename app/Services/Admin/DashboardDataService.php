@@ -28,9 +28,9 @@ class DashboardDataService
 
     // ─── Módulo 1: Saúde do Scraping ───────────────────────────
 
-    public function getScrapingHealth(): array
+    public function getScrapingHealth(int $hours = 24): array
     {
-        $last24h = now()->subHours(24);
+        $windowStart = now()->subHours($hours);
 
         $byStatus = ScrapingJob::query()
             ->selectRaw("status, COUNT(*) as cnt")
@@ -38,9 +38,9 @@ class DashboardDataService
             ->pluck('cnt', 'status')
             ->all();
 
-        $total24h = ScrapingJob::where('updated_at', '>=', $last24h)->count();
+        $total24h = ScrapingJob::where('updated_at', '>=', $windowStart)->count();
         $success24h = ScrapingJob::where('status', 'done')
-            ->where('updated_at', '>=', $last24h)->count();
+            ->where('updated_at', '>=', $windowStart)->count();
 
         $stuck = ScrapingJob::where('status', 'processing')
             ->where('last_attempted_at', '<', now()->subMinutes(10))
@@ -83,11 +83,11 @@ class DashboardDataService
         ])->all();
     }
 
-    public function getJitMetrics(): array
+    public function getJitMetrics(int $hours = 24): array
     {
-        $last24h = now()->subHours(24);
+        $windowStart = now()->subHours($hours);
 
-        $syncs = StockSyncLog::where('created_at', '>=', $last24h)
+        $syncs = StockSyncLog::where('created_at', '>=', $windowStart)
             ->whereNotNull('response_time_ms')
             ->get(['response_time_ms', 'success', 'source']);
 
@@ -114,7 +114,7 @@ class DashboardDataService
             || str_contains($s->source ?? '', 'cache'))->count();
 
         // Last 50 latency points for sparkline
-        $latencySeries = StockSyncLog::where('created_at', '>=', $last24h)
+        $latencySeries = StockSyncLog::where('created_at', '>=', $windowStart)
             ->whereNotNull('response_time_ms')
             ->where('success', true)
             ->latest()
@@ -274,7 +274,7 @@ class DashboardDataService
 
     // ─── Módulo 3: Inteligência de Preços ──────────────────────
 
-    public function getPriceChanges(int $limit = 10): array
+    public function getPriceChanges(int $limit = 10, int $days = 7): array
     {
         // Get latest and previous price for each product that had a price change recently
         $changes = DB::select("
@@ -300,7 +300,7 @@ class DashboardDataService
               AND r1.price_pix != r2.price_pix
             ORDER BY r1.created_at DESC
             LIMIT ?
-        ", [now()->subDays(7)->toDateTimeString(), $limit]);
+        ", [now()->subDays($days)->toDateTimeString(), $limit]);
 
         return collect($changes)->map(function ($row) {
             $variation = $row->previous_pix > 0
@@ -320,11 +320,11 @@ class DashboardDataService
         })->all();
     }
 
-    public function getPriceHistoryForChart(int $limit = 5): array
+    public function getPriceHistoryForChart(int $limit = 5, int $days = 30): array
     {
         // Top products by demand for chart
         $topProductIds = ProductDemandHistory::query()
-            ->where('date', '>=', now()->subDays(30))
+            ->where('date', '>=', now()->subDays($days))
             ->selectRaw('product_id, SUM(quantity_sold) as total')
             ->groupBy('product_id')
             ->orderByDesc('total')
@@ -344,7 +344,7 @@ class DashboardDataService
             }
 
             $prices = ProductPrice::where('product_id', $pid)
-                ->where('created_at', '>=', now()->subDays(30))
+                ->where('created_at', '>=', now()->subDays($days))
                 ->orderBy('created_at')
                 ->get(['price_pix', 'price_full', 'price_card', 'created_at'])
                 ->map(fn ($p) => [
@@ -364,7 +364,7 @@ class DashboardDataService
         return $datasets;
     }
 
-    public function getHighDemandLowStock(int $limit = 10): array
+    public function getHighDemandLowStock(int $limit = 10, int $days = 30): array
     {
         return DB::select("
             SELECT
@@ -392,24 +392,24 @@ class DashboardDataService
                 CASE WHEN inv.available = false THEN 0 ELSE 1 END,
                 (COALESCE(d.total_sold, 0)::float / GREATEST(COALESCE(inv.quantity_observed, 1), 1)) DESC
             LIMIT ?
-        ", [now()->subDays(30)->toDateString(), $limit]);
+        ", [now()->subDays($days)->toDateString(), $limit]);
     }
 
     // ─── Módulo 4: KPIs E-commerce ─────────────────────────────
 
-    public function getEcommerceKpis(): array
+    public function getEcommerceKpis(int $days = 30): array
     {
         $now = now();
-        $last30d = $now->copy()->subDays(30);
+        $windowStart = $now->copy()->subDays($days);
         $last7d = $now->copy()->subDays(7);
         $today = $now->copy()->startOfDay();
 
         $revenue30d = (float) Order::where('status', Order::STATUS_PAID)
-            ->where('created_at', '>=', $last30d)
+            ->where('created_at', '>=', $windowStart)
             ->sum('total_amount');
 
         $paidOrders30d = Order::where('status', Order::STATUS_PAID)
-            ->where('created_at', '>=', $last30d)
+            ->where('created_at', '>=', $windowStart)
             ->count();
 
         $aov = $paidOrders30d > 0 ? round($revenue30d / $paidOrders30d, 2) : 0;
@@ -417,8 +417,8 @@ class DashboardDataService
         $ordersToday = Order::where('created_at', '>=', $today)->count();
 
         // Conversion rate: carts that became orders / total carts (last 30d)
-        $totalCarts = Cart::where('created_at', '>=', $last30d)->count();
-        $convertedCarts = Cart::where('created_at', '>=', $last30d)
+        $totalCarts = Cart::where('created_at', '>=', $windowStart)->count();
+        $convertedCarts = Cart::where('created_at', '>=', $windowStart)
             ->whereNotNull('converted_at')
             ->count();
         $conversionRate = $totalCarts > 0 ? round($convertedCarts / $totalCarts * 100, 1) : 0;
@@ -442,12 +442,12 @@ class DashboardDataService
         ];
     }
 
-    public function getCartAbandonment(): array
+    public function getCartAbandonment(int $days = 30): array
     {
-        $last30d = now()->subDays(30);
+        $windowStart = now()->subDays($days);
 
-        $total = Cart::where('created_at', '>=', $last30d)->count();
-        $abandoned = Cart::where('created_at', '>=', $last30d)
+        $total = Cart::where('created_at', '>=', $windowStart)->count();
+        $abandoned = Cart::where('created_at', '>=', $windowStart)
             ->whereNull('converted_at')
             ->where(function ($q) {
                 $q->whereNull('expires_at')

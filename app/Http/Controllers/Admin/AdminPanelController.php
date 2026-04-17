@@ -26,6 +26,17 @@ class AdminPanelController extends Controller
 
     public function index()
     {
+        $rangeMap = [
+            '24h' => 1,
+            '7d' => 7,
+            '30d' => 30,
+        ];
+        $selectedRange = request()->string('range')->toString();
+        if (! array_key_exists($selectedRange, $rangeMap)) {
+            $selectedRange = '30d';
+        }
+        $rangeDays = $rangeMap[$selectedRange];
+
         $last24h = now()->subHours(24);
 
         $totalOrders = Order::count();
@@ -76,19 +87,21 @@ class AdminPanelController extends Controller
             'crawlProgress' => $this->getCrawlProgress(),
 
             // ── New dashboard modules data ──
-            'scrapingHealth'   => $this->dashboardData->getScrapingHealth(),
+            'scrapingHealth'   => $this->dashboardData->getScrapingHealth($rangeDays * 24),
             'circuitBreakers'  => $this->dashboardData->getCircuitBreakerStatus(),
-            'jitMetrics'       => $this->dashboardData->getJitMetrics(),
+            'jitMetrics'       => $this->dashboardData->getJitMetrics($rangeDays * 24),
             'proxyHealth'      => $this->dashboardData->getProxyHealth(),
             'inventorySummary' => $this->dashboardData->getInventorySummary(),
             'safetyStockTable' => $this->dashboardData->getSafetyStockTable(50),
             'activeAlerts'     => $this->dashboardData->getActiveAlerts(),
-            'priceChanges'     => $this->dashboardData->getPriceChanges(10),
-            'priceHistory'     => $this->dashboardData->getPriceHistoryForChart(5),
-            'demandVsStock'    => $this->dashboardData->getHighDemandLowStock(10),
-            'ecommerceKpis'    => $this->dashboardData->getEcommerceKpis(),
-            'cartAbandonment'  => $this->dashboardData->getCartAbandonment(),
-            'demandTrends'     => $this->dashboardData->getDemandTrends(30),
+            'priceChanges'     => $this->dashboardData->getPriceChanges(10, $rangeDays),
+            'priceHistory'     => $this->dashboardData->getPriceHistoryForChart(5, $rangeDays),
+            'demandVsStock'    => $this->dashboardData->getHighDemandLowStock(10, $rangeDays),
+            'ecommerceKpis'    => $this->dashboardData->getEcommerceKpis($rangeDays),
+            'cartAbandonment'  => $this->dashboardData->getCartAbandonment($rangeDays),
+            'demandTrends'     => $this->dashboardData->getDemandTrends($rangeDays),
+            'selectedRange'    => $selectedRange,
+            'rangeDays'        => $rangeDays,
         ]);
     }
 
